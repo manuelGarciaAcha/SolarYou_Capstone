@@ -52,10 +52,10 @@ esp_err_t stabilization_reset(pid_controller_t *roll, pid_controller_t *pitch)
     return ESP_OK;
 }
 
-esp_err_t stabilization_update(pid_controller_t *roll, pid_controller_t *pitch, const stab_config_t *config, stab_output_t *output, const float *dt, float roll_light_angle, float pitch_light_angle)
+esp_err_t stabilization_update(pid_controller_t *roll, pid_controller_t *pitch, const stab_config_t *config, stab_output_t *output, const float dt, float roll_light_angle, float pitch_light_angle)
 {
     // argument validation
-    if(roll == NULL || pitch == NULL || output == NULL || dt == NULL){
+    if(roll == NULL || pitch == NULL || output == NULL){
         return ESP_ERR_INVALID_ARG;
     }
 
@@ -93,14 +93,14 @@ esp_err_t stabilization_update(pid_controller_t *roll, pid_controller_t *pitch, 
     float pitch_offset_baseline = pitch_light_angle + pitch->servo_center;
 
     // determine PID command
-    esp_err_t err = pid_calculate(roll, roll_imu_angle, roll_light_angle, &roll_cmd, *dt);
+    esp_err_t err = pid_calculate(roll, roll_imu_angle, roll_light_angle, &roll_cmd, dt);
 
     if(err != ESP_OK){
         ESP_LOGW(TAG, "Roll PID skipped, calculation error: %s\n", esp_err_to_name(err));
         return err;
     }
 
-    err = pid_calculate(pitch, pitch_imu_angle, pitch_light_angle, &pitch_cmd, *dt);
+    err = pid_calculate(pitch, pitch_imu_angle, pitch_light_angle, &pitch_cmd, dt);
 
     if(err != ESP_OK){
         ESP_LOGW(TAG, "Pitch PID skipped, calculation error: %s\n", esp_err_to_name(err));
