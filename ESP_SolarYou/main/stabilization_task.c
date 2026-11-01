@@ -17,6 +17,13 @@ esp_err_t stabilization_init(pid_controller_t *roll, pid_controller_t *pitch, co
         return err;
     }
 
+    err = command_motor_angle(config->roll_servo_center, config->pitch_servo_center);
+    if (err != ESP_OK){
+        ESP_LOGE(TAG, "Could not center servos: %s", esp_err_to_name(err));
+        motor_del();
+        return err;
+    }
+
     err  = pid_init (roll, config->roll_Kp, config->roll_Ki, config->roll_Kd, config->deriv_time_const, config->pid_cmd_min, config->pid_cmd_max, config->roll_servo_center);
     if (err != ESP_OK){
         ESP_LOGE(TAG, "Roll PID controller initalization failed %s\n", esp_err_to_name(err));
@@ -55,7 +62,7 @@ esp_err_t stabilization_reset(pid_controller_t *roll, pid_controller_t *pitch)
 esp_err_t stabilization_update(pid_controller_t *roll, pid_controller_t *pitch, const stab_config_t *config, stab_output_t *output, const float dt, float roll_light_angle, float pitch_light_angle)
 {
     // argument validation
-    if(roll == NULL || pitch == NULL || output == NULL){
+    if(roll == NULL || pitch == NULL || output == NULL || config == NULL){
         return ESP_ERR_INVALID_ARG;
     }
 
@@ -89,8 +96,8 @@ esp_err_t stabilization_update(pid_controller_t *roll, pid_controller_t *pitch, 
     float roll_imu_angle = imu.roll_deg;         //placeholder;
     float pitch_imu_angle = imu.pitch_deg;      //placeholder;
 
-    float roll_offset_baseline = roll_light_angle + roll->servo_center;
-    float pitch_offset_baseline = pitch_light_angle + pitch->servo_center;
+    float roll_offset_baseline = (roll_light_angle * 0.752f) + roll->servo_center;
+    float pitch_offset_baseline = (pitch_light_angle * 1.267f) + pitch->servo_center;
 
     // determine PID command
     esp_err_t err = pid_calculate(roll, roll_imu_angle, roll_light_angle, &roll_cmd, dt);

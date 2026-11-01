@@ -22,13 +22,13 @@ pid_controller_t roll_ctlr;
 pid_controller_t pitch_ctlr;
 
 static const stab_config_t stab_config = {
-    .roll_Kp = 0.2f,
-    .roll_Ki = 0.0f,
+    .roll_Kp = 0.7f,
+    .roll_Ki = 1.5f,
     .roll_Kd = 0.0f,
-    .pitch_Kp = 0.2f,
-    .pitch_Ki = 0.0f,
+    .pitch_Kp = 0.7f,
+    .pitch_Ki = 1.5f,
     .pitch_Kd = 0.0f,
-    .deriv_time_const = 0.1f,
+    .deriv_time_const = 0.05f,
     .roll_servo_center = 100.0f,
     .pitch_servo_center = 60.0f,
     .pid_cmd_min = -50.0f,
@@ -123,6 +123,24 @@ void app_main(void)
     }
 #endif
 
+    esp_err_t err = ESP_OK;
+
+#if defined(CONFIG_SOLARYOU_RUNTIME_FULL_CONTROL) && CONFIG_SOLARYOU_RUNTIME_FULL_CONTROL
+    // Full integration mode can command the physical servos.
+    err = stabilization_init(&roll_ctlr, &pitch_ctlr, &stab_config);
+    if (err != ESP_OK){
+        curr_state.mode = SYSTEM_ERROR;
+        ESP_LOGE(TAG, "Stabilization Initialization failed: %s\n", esp_err_to_name(err));
+        return;
+    }
+    vTaskDelay(pdMS_TO_TICKS(1000));   // panel reaches center and stops moving
+    ESP_LOGW(TAG, "FULL CONTROL MODE: motor outputs are enabled");
+#else
+    // Sensor/dashboard mode deliberately skips motor and PID initialization.
+    ESP_LOGI(TAG, "SENSOR/DASHBOARD TEST MODE: motor outputs are disabled");
+#endif
+
+
     // calibrate IMU (50 samples in sensor_service/include/component_config.h)
     if(!sensor_adapter_capture_imu_neutral()){
         curr_state.mode = SYSTEM_ERROR;
@@ -152,22 +170,6 @@ void app_main(void)
     } else {
         ESP_LOGW(TAG, "Four-light array calibration: SKIPPED (optional in this mode)");
     }
-#endif
-
-    esp_err_t err = ESP_OK;
-
-#if defined(CONFIG_SOLARYOU_RUNTIME_FULL_CONTROL) && CONFIG_SOLARYOU_RUNTIME_FULL_CONTROL
-    // Full integration mode can command the physical servos.
-    err = stabilization_init(&roll_ctlr, &pitch_ctlr, &stab_config);
-    if (err != ESP_OK){
-        curr_state.mode = SYSTEM_ERROR;
-        ESP_LOGE(TAG, "Stabilization Initialization failed: %s\n", esp_err_to_name(err));
-        return;
-    }
-    ESP_LOGW(TAG, "FULL CONTROL MODE: motor outputs are enabled");
-#else
-    // Sensor/dashboard mode deliberately skips motor and PID initialization.
-    ESP_LOGI(TAG, "SENSOR/DASHBOARD TEST MODE: motor outputs are disabled");
 #endif
 
     curr_state.mode = SYSTEM_BASIC_CONTROL;
@@ -217,7 +219,9 @@ void app_main(void)
 
 #if defined(CONFIG_SOLARYOU_RUNTIME_FULL_CONTROL) && CONFIG_SOLARYOU_RUNTIME_FULL_CONTROL
             err = light_update(&curr_state, &stab_config, dt);
-            if(err != ESP_OK){
+            if(err == ESP_ERR_INVALID_STATE){
+              // chill out
+            } else if (err != ESP_OK) {
                 curr_state.mode = SYSTEM_ERROR;
                 ESP_LOGE(TAG, "Light task failed: %s\n", esp_err_to_name(err));
             }
@@ -235,6 +239,11 @@ void app_main(void)
          (double)curr_state.roll_light, (double)curr_state.roll_imu,
          (double)curr_state.roll_cmd,
          (double)(curr_state.roll_cmd + curr_state.roll_light + stab_config.roll_servo_center));
+
+            ESP_LOGI(TAG, "pitch: target=%.2f imu=%.2f cmd=%.2f servo=%.1f",
+                     (double)curr_state.pitch_light, (double)curr_state.pitch_imu,
+                     (double)curr_state.pitch_cmd,
+                     (double)(curr_state.pitch_cmd + curr_state.pitch_light + stab_config.pitch_servo_center));
 
             curr_time = esp_timer_get_time();
         }
