@@ -7,7 +7,8 @@
 
 static const char *TAG = "Light Task";
 
-#define LIGHT_SETPOINT_LIMIT_DEG 45.0f
+#define LIGHT_ROLL_LIMIT_DEG   45.0f
+#define LIGHT_PITCH_LIMIT_DEG  35.0f
 
 esp_err_t light_update(system_state_t *state, const stab_config_t *config, float dt)
 {
@@ -26,10 +27,8 @@ esp_err_t light_update(system_state_t *state, const stab_config_t *config, float
     state->roll_light += config->track_k * light.roll_error;
     state->pitch_light += config->track_k * light.pitch_error;
 
-    state->roll_light  = fmaxf(-LIGHT_SETPOINT_LIMIT_DEG,
-                               fminf(LIGHT_SETPOINT_LIMIT_DEG, state->roll_light));
-    state->pitch_light = fmaxf(-LIGHT_SETPOINT_LIMIT_DEG,
-                               fminf(LIGHT_SETPOINT_LIMIT_DEG, state->pitch_light));
+    state->roll_light  = fmaxf(-LIGHT_ROLL_LIMIT_DEG,  fminf(LIGHT_ROLL_LIMIT_DEG,  state->roll_light));
+    state->pitch_light = fmaxf(-LIGHT_PITCH_LIMIT_DEG, fminf(LIGHT_PITCH_LIMIT_DEG, state->pitch_light));
 
     ESP_LOGI("Light_INPUTS", "error roll=%.3f pitch=%.3f | setpoint roll=%.2f pitch=%.2f",
              (double)light.roll_error, (double)light.pitch_error,
