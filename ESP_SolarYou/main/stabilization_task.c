@@ -115,10 +115,10 @@ esp_err_t stabilization_update(pid_controller_t *roll, pid_controller_t *pitch, 
     }
 
     // map PID command angles to servo angles
-    float servo_roll_angle = roll_cmd + roll_offset_baseline;
-    float servo_pitch_angle = pitch_cmd + pitch_offset_baseline;
+    //float servo_roll_angle = roll_cmd + roll_offset_baseline;
+    //float servo_pitch_angle = pitch_cmd + pitch_offset_baseline;
 
-    err = command_motor_angle(servo_roll_angle, servo_pitch_angle);
+    err = command_motor_angle(roll_offset_baseline, pitch_offset_baseline);
     if (err != ESP_OK){
         return err;
     }
