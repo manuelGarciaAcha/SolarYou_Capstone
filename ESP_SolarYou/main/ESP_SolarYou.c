@@ -152,9 +152,24 @@ void app_main(void)
     // Full integration requires the light array. Sensor/dashboard mode reports
     // its status but keeps pitch/roll UART running if it is unavailable.
 #if defined(CONFIG_SOLARYOU_RUNTIME_FULL_CONTROL) && CONFIG_SOLARYOU_RUNTIME_FULL_CONTROL
-    if(!sensor_adapter_capture_light_neutral()){
+    const uint32_t LIGHT_CAL_MAX_ATTEMPTS = 20;
+    uint32_t light_cal_attempt = 0;
+    bool light_cal_ok = false;
+    while (light_cal_attempt < LIGHT_CAL_MAX_ATTEMPTS) {
+        light_cal_attempt++;
+        if (sensor_adapter_capture_light_neutral()) {
+            light_cal_ok = true;
+            break;
+        }
+        ESP_LOGE(TAG, "Light calibration attempt %u/%u failed; retrying in 2 s",
+                 (unsigned)light_cal_attempt, (unsigned)LIGHT_CAL_MAX_ATTEMPTS);
+        sensor_adapter_clear_latched_faults();
+        vTaskDelay(pdMS_TO_TICKS(2000));
+    }
+    if (!light_cal_ok) {
         curr_state.mode = SYSTEM_ERROR;
-        ESP_LOGE(TAG, "Light Sensor Calibration Error");
+        ESP_LOGE(TAG, "Light Sensor Calibration Error after %u attempts",
+                 (unsigned)LIGHT_CAL_MAX_ATTEMPTS);
         return;
     }
     ESP_LOGI(TAG, "Four-light array calibration: PASS");

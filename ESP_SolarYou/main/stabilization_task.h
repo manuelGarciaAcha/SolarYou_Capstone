@@ -31,6 +31,12 @@ typedef struct {
     float pid_cmd_max;
     float task_dt;
 
+    // servo limits for physical clamping
+    const float servo_roll_min;
+    const float servo_roll_max;
+    const float servo_pitch_min;
+    const float servo_pitch_max;
+
     // Solar tracking gain
     float track_k;
 
