@@ -34,7 +34,7 @@
 /* Doen't accept a very uneven light setup as the neutral reference. */
 #define LIGHT_CAL_MAX_ABS_ERROR 0.95f
 #define LIGHT_CAL_MAX_STDDEV 0.03f
-#define LIGHT_PITCH_SIGN 1.0f
+#define LIGHT_PITCH_SIGN -1.0f
 #define LIGHT_ROLL_SIGN 1.0f
 
 #define POWER_MAX_BUS_VOLTAGE_V 26.0f

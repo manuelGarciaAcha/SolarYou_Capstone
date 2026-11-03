@@ -36,6 +36,11 @@ static const stab_config_t stab_config = {
     .task_dt = STAB_TASK_DT_US / 1000000.0f,
     .track_k = 2.0f,  
     .imu_age_ms = 100U,                          //might need mod considering dt introduction to LDR position calc
+
+    .servo_roll_min = MIN_SERVO_ANGLE_ROLL,
+    .servo_roll_max = MAX_SERVO_ANGLE_ROLL,
+    .servo_pitch_min = MIN_SERVO_ANGLE_PITCH,
+    .servo_pitch_max = MAX_SERVO_ANGLE_PITCH,
 };
 
 static void log_sensor_init_result(const char *name, bool enabled,
