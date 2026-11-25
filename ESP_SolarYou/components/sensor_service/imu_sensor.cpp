@@ -10,7 +10,7 @@
 #include "sensor_math.h"
 #include "board_config.h"
 
-static Adafruit_BNO08x bno085(-1);
+static Adafruit_BNO08x bno085(IMU_RESET_GPIO);
 static sh2_SensorValue_t sensorValue;
 static bool initialized = false;
 static bool neutralValid = false;

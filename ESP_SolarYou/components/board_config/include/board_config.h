@@ -23,6 +23,8 @@
 #define SERVO_CH0_PIN       33
 #define SERVO_CH1_PIN       42
 
+#define IMU_RESET_GPIO 40
+
 #define LIGHT_TOP_LEFT_GPIO      3
 #define LIGHT_TOP_RIGHT_GPIO     4
 #define LIGHT_BOTTOM_LEFT_GPIO   5
