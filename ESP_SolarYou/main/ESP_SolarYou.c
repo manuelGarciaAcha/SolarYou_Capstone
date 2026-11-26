@@ -30,8 +30,8 @@ static const stab_config_t stab_config = {
     .pitch_Ki = 1.5f,
     .pitch_Kd = 0.0f,
     .deriv_time_const = 0.05f,
-    .roll_servo_center = 100.0f,
-    .pitch_servo_center = 60.0f,
+    .roll_servo_center = 90.0f,
+    .pitch_servo_center = 110.0f,
     .pid_cmd_min = -50.0f,
     .pid_cmd_max = 50.0f,
     .task_dt = STAB_TASK_DT_US / 1000000.0f,
@@ -199,23 +199,31 @@ void app_main(void)
     int64_t last_light_time = esp_timer_get_time();
     int64_t last_telem_time = esp_timer_get_time();
 
+      /*
+        while(1){
+        vTaskDelay(pdMS_TO_TICKS(5000));
+        command_motor_angle(0, 0);
+        ESP_LOGI(TAG,"Zero");
+        vTaskDelay(pdMS_TO_TICKS(5000));
+        command_motor_angle(90, 110);
+        ESP_LOGI(TAG,"90s");
+        vTaskDelay(pdMS_TO_TICKS(5000));
+        command_motor_angle(180, 180);
+        ESP_LOGI(TAG,"180s");
+        }
+       */
 
     while(1){
         curr_time = esp_timer_get_time();
 
         if(curr_time - last_stabilize_time >= STAB_TASK_DT_US){
-            //float dt = (float)(curr_time - last_stabilize_time) / 1000000.0f;
+            float dt = (float)(curr_time - last_stabilize_time) / 1000000.0f;
             last_stabilize_time = curr_time;
 
 #if defined(CONFIG_SOLARYOU_RUNTIME_FULL_CONTROL) && CONFIG_SOLARYOU_RUNTIME_FULL_CONTROL
             stab_output_t stab_output = {0};
-            //err = stabilization_update(&roll_ctlr, &pitch_ctlr, &stab_config, &stab_output, dt, curr_state.roll_light, curr_state.pitch_light);
+            err = stabilization_update(&roll_ctlr, &pitch_ctlr, &stab_config, &stab_output, dt, curr_state.roll_light, curr_state.pitch_light);
 
-            // 100 , 60
-            command_motor_angle(0, 0);
-            sleep(20);
-
-            err = 0;
             if (err != ESP_OK){
                 curr_state.mode = SYSTEM_ERROR;
                 ESP_LOGE(TAG, "Stabilization task failed: %s\n", esp_err_to_name(err));
