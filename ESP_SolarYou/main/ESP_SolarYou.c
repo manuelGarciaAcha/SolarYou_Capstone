@@ -14,6 +14,7 @@
 #include "power_n_telemetry.h"
 #include "sdkconfig.h"
 #include "esp_log.h"
+#include "sensor_api.h"
 
 static const char *TAG  = "Main";
 
@@ -27,7 +28,7 @@ static const stab_config_t stab_config = {
     .roll_Ki = 1.5f,
     .roll_Kd = 0.0f,
     .pitch_Kp = 0.7f,
-    .pitch_Ki = 1.5f,
+    .pitch_Ki = 0.3f,
     .pitch_Kd = 0.0f,
     .deriv_time_const = 0.05f,
     .roll_servo_center = 90.0f,
@@ -61,6 +62,18 @@ static void log_sensor_init_result(const char *name, bool enabled,
         ESP_LOGW(TAG, "%s: UNAVAILABLE (optional in this mode)", name);
     }
 }
+/*
+static void read_imu_fresh(sensor_imu_sample_t *out)
+{
+    // Read for 500 ms straight so we log a current sample, not an old queued one.
+    int64_t end = esp_timer_get_time() + 500000;
+    while (esp_timer_get_time() < end) {
+        sensor_imu_sample_t s = {0};
+        if (sensor_adapter_read_imu(&s) && s.valid) *out = s;
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+*/
 
 #if !defined(CONFIG_SOLARYOU_RUNTIME_FULL_CONTROL) || !CONFIG_SOLARYOU_RUNTIME_FULL_CONTROL
 static esp_err_t sensor_dashboard_update_imu(system_state_t *state)
@@ -213,6 +226,25 @@ void app_main(void)
         }
        */
 
+      /*
+      const float steps[] = {0.0f, 15.0f, 0.0f, -15.0f, 0.0f};
+      for (int axis = 0; axis < 2; axis++) {
+          for (int i = 0; i < 5; i++) {
+              float roll = stab_config.roll_servo_center;
+              float pitch = stab_config.pitch_servo_center;
+              if (axis == 0) roll += steps[i]; else pitch += steps[i];
+                command_motor_angle(roll, pitch);
+                vTaskDelay(pdMS_TO_TICKS(1500));
+                sensor_imu_sample_t imu = {0};
+                read_imu_fresh(&imu);
+                ESP_LOGI(TAG, "%s servo %+5.1f -> IMU pitch %6.2f, roll %6.2f",
+                       axis == 0 ? "ROLL " : "PITCH", steps[i], imu.pitch_deg, imu.roll_deg);
+          }
+      }
+        while (1) vTaskDelay(pdMS_TO_TICKS(1000));   // stop here; remove after the test
+      */
+
+        
     while(1){
         curr_time = esp_timer_get_time();
 
@@ -295,3 +327,4 @@ void app_main(void)
         vTaskDelay(1);
     }
 }
+

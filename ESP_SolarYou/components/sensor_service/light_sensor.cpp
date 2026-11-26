@@ -99,9 +99,6 @@ bool lightSensorCaptureNeutral(size_t sampleCount)
             return false;
         }
 
-
-
-
         pitchSum += pitch;
         rollSum += roll;
         pitchSqSum += pitch * pitch;
@@ -123,6 +120,15 @@ bool lightSensorCaptureNeutral(size_t sampleCount)
         ESP_LOGE("LIGHT", "Unstable: pitch std %.4f (spread %.3f), roll std %.4f (spread %.3f), limit %.4f",
                  pitchStd, pitchMax - pitchMin, rollStd, rollMax - rollMin,
                  (double)LIGHT_CAL_MAX_STDDEV);
+        sensorHealthRaiseFaults(&health, SENSOR_FAULT_CALIBRATION_UNSTABLE);
+        return false;
+    }
+
+    if (std::fabs(pitchMean - LIGHT_EXPECTED_NEUTRAL_PITCH) > LIGHT_NEUTRAL_TOLERANCE ||
+        std::fabs(rollMean - LIGHT_EXPECTED_NEUTRAL_ROLL) > LIGHT_NEUTRAL_TOLERANCE) {
+        ESP_LOGE("LIGHT", "Neutral out of range: pitch %.3f roll %.3f (expected %.2f / %.2f, +/-%.2f) - is a sensor shaded?",
+                 pitchMean, rollMean, (double)LIGHT_EXPECTED_NEUTRAL_PITCH,
+                 (double)LIGHT_EXPECTED_NEUTRAL_ROLL, (double)LIGHT_NEUTRAL_TOLERANCE);
         sensorHealthRaiseFaults(&health, SENSOR_FAULT_CALIBRATION_UNSTABLE);
         return false;
     }
@@ -155,10 +161,14 @@ bool lightSensorReadCentered(LightReading &reading)
             ? SENSOR_STATE_FAULT : SENSOR_STATE_DEGRADED);
         return true;
     }
-    reading.pitch = centerSensorValue(pitch, neutralPitch, LIGHT_PITCH_SIGN,
-                                      LIGHT_DEADBAND, -1.0f, 1.0f);
-    reading.roll = centerSensorValue(roll, neutralRoll, LIGHT_ROLL_SIGN,
+    // The light array is rotated 90° from the platform, like the BNO085:
+    // its top/bottom imbalance lines up with the roll servo, and its
+    // left/right imbalance with the pitch servo. Swap them here so the
+    // tracker works in the platform's axes.
+    reading.roll = centerSensorValue(pitch, neutralPitch, LIGHT_PITCH_SIGN,
                                      LIGHT_DEADBAND, -1.0f, 1.0f);
+    reading.pitch = centerSensorValue(roll, neutralRoll, LIGHT_ROLL_SIGN,
+                                      LIGHT_DEADBAND, -1.0f, 1.0f);
     reading.valid = true;
     sensorHealthSetState(&health, SENSOR_STATE_VALID);
     return true;

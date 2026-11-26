@@ -4,6 +4,7 @@
 #include <math.h>
 
 static const char *TAG = "Stabilization Task";
+#define TARGET_RATE_DEG_S 10.0f
 
 
 esp_err_t stabilization_init(pid_controller_t *roll, pid_controller_t *pitch, const stab_config_t *config)
@@ -88,6 +89,19 @@ esp_err_t stabilization_update(pid_controller_t *roll, pid_controller_t *pitch, 
         return ESP_ERR_INVALID_STATE;
     }
 
+    // Glide toward the light target instead of jumping to it.
+    static bool  target_init = false;
+    static float roll_tgt, pitch_tgt;
+    if (!target_init) {
+        roll_tgt = roll_light_angle;
+        pitch_tgt = pitch_light_angle;
+        target_init = true;
+    }
+    float step = TARGET_RATE_DEG_S *dt;
+    roll_tgt  += fminf(fmaxf(roll_light_angle  - roll_tgt,  -step), step);
+    pitch_tgt += fminf(fmaxf(pitch_light_angle - pitch_tgt, -step), step);
+    roll_light_angle  = roll_tgt;    // everything below now uses the ramped target
+    pitch_light_angle = pitch_tgt;
 
     float roll_cmd;
     float pitch_cmd;

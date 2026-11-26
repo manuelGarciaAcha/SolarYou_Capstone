@@ -38,8 +38,14 @@ static bool quaternionToEuler(const sh2_RotationVectorWAcc_t &rotation,
     if (argument > 1.0f) argument = 1.0f;
     if (argument < -1.0f) argument = -1.0f;
     reading.pitch_deg = std::asin(argument) * RAD_TO_DEG;
-    reading.roll_deg = std::atan2(2.0f * (qj * qk + qi * qr),
-                                  -sqi - sqj + sqk + sqr) * RAD_TO_DEG;
+
+    // The BNO085 is mounted upside down under the panel, so level reads ±180°.
+    // Shift by 180° so level reads near 0° and never crosses the ±180° boundary.
+    float roll = std::atan2(2.0f * (qj * qk + qi * qr),
+                            -sqi - sqj + sqk + sqr) * RAD_TO_DEG + 180.0f;
+    if (roll > 180.0f) roll -= 360.0f;
+    reading.roll_deg = roll;
+
     return std::isfinite(reading.yaw_deg) &&
            std::isfinite(reading.pitch_deg) &&
            std::isfinite(reading.roll_deg);
@@ -167,10 +173,13 @@ bool imuSensorReadCentered(AxisReading &reading)
     if (!readRaw(raw)) return false;
     // The BNO can reset while we are reading it. If that happens this reading stays invalid until we capture neutral again.
     if (!neutralValid) return false;
-    reading.pitch = centerSensorValue(raw.pitch_deg, neutralPitchDeg,
-        IMU_PITCH_SIGN, IMU_PITCH_DEADBAND_DEG, -180.0f, 180.0f);
-    reading.roll = centerSensorValue(raw.roll_deg, neutralRollDeg,
-        IMU_ROLL_SIGN, IMU_ROLL_DEADBAND_DEG, -180.0f, 180.0f);
+    // The BNO085 is mounted rotated 90° from the platform: its pitch axis lines up
+    // with the roll servo, and its roll axis with the pitch servo. Swap them here so
+    // everything downstream uses the platform's axes.
+    reading.roll = centerSensorValue(raw.pitch_deg, neutralPitchDeg,
+        IMU_PITCH_SIGN, IMU_ROLL_DEADBAND_DEG, -180.0f, 180.0f);
+    reading.pitch = centerSensorValue(raw.roll_deg, neutralRollDeg,
+        IMU_ROLL_SIGN, IMU_PITCH_DEADBAND_DEG, -180.0f, 180.0f);
     reading.valid = true;
     sensorHealthSetState(&health, SENSOR_STATE_VALID);
     return true;

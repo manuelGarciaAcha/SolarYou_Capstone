@@ -18,7 +18,7 @@ void uart_telemetry_send(const system_state_t *state)
     char power_json[128];
     if (state->power_valid) {
         snprintf(power_json, sizeof(power_json),
-                 "\"voltage\":%.3f,\"current\":%.3f,\"power\":%.3f,\"avg power\":%.3f",
+                "\"voltage\":%.3f,\"current\":%.4f,\"power\":%.4f,\"avg power\":%.4f",
                  (double)state->voltage, (double)state->current,
                  (double)state->power, (double)state->avg_power);
     } else {

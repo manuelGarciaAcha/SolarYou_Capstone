@@ -12,7 +12,12 @@ static float clampValue(float value, float minimum, float maximum)
 float centerSensorValue(float rawValue, float neutralValue, float sign,
                         float deadband, float minimum, float maximum)
 {
-    const float centered = (rawValue - neutralValue) * sign;
+    float diff = rawValue - neutralValue;
+    // Angles wrap at ±180°; without this, crossing it jumps by 360°.
+    // Light values never get near ±180, so they're unaffected.
+    if (diff > 180.0f) diff -= 360.0f;
+    else if (diff < -180.0f) diff += 360.0f;
+    const float centered = diff * sign;
     if (std::fabs(centered) <= deadband) return 0.0f;
     return clampValue(centered, minimum, maximum);
 }

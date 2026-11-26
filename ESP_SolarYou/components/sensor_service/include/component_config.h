@@ -35,7 +35,11 @@
 #define LIGHT_CAL_MAX_ABS_ERROR 0.95f
 #define LIGHT_CAL_MAX_STDDEV 0.03f
 #define LIGHT_PITCH_SIGN -1.0f
-#define LIGHT_ROLL_SIGN 1.0f
+#define LIGHT_ROLL_SIGN -1.0f
+
+#define LIGHT_EXPECTED_NEUTRAL_PITCH  0.14f   // typical value from good calibrations
+#define LIGHT_EXPECTED_NEUTRAL_ROLL  -0.34f
+#define LIGHT_NEUTRAL_TOLERANCE       0.10f   // reject calibrations further off than this
 
 #define POWER_MAX_BUS_VOLTAGE_V 26.0f
 #define POWER_MAX_CURRENT_A 2.0f
