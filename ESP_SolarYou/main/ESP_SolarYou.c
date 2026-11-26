@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdint.h>
+#include <unistd.h>
 #include "motor_control.h"
 #include "system_state.h"
 #include "PID_stabilization.h"
@@ -203,13 +204,18 @@ void app_main(void)
         curr_time = esp_timer_get_time();
 
         if(curr_time - last_stabilize_time >= STAB_TASK_DT_US){
-            float dt = (float)(curr_time - last_stabilize_time) / 1000000.0f;
+            //float dt = (float)(curr_time - last_stabilize_time) / 1000000.0f;
             last_stabilize_time = curr_time;
 
 #if defined(CONFIG_SOLARYOU_RUNTIME_FULL_CONTROL) && CONFIG_SOLARYOU_RUNTIME_FULL_CONTROL
             stab_output_t stab_output = {0};
-            err = stabilization_update(&roll_ctlr, &pitch_ctlr, &stab_config, &stab_output, dt, curr_state.roll_light, curr_state.pitch_light);
+            //err = stabilization_update(&roll_ctlr, &pitch_ctlr, &stab_config, &stab_output, dt, curr_state.roll_light, curr_state.pitch_light);
 
+            // 100 , 60
+            command_motor_angle(0, 0);
+            sleep(20);
+
+            err = 0;
             if (err != ESP_OK){
                 curr_state.mode = SYSTEM_ERROR;
                 ESP_LOGE(TAG, "Stabilization task failed: %s\n", esp_err_to_name(err));
