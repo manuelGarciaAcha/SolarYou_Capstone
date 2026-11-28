@@ -35,6 +35,7 @@
  *  @param addr the I2C address the device can be found on. Default is 0x40
  */
 Adafruit_INA219::Adafruit_INA219(uint8_t addr) {
+  _success = false;
   ina219_i2caddr = addr;
   ina219_currentDivider_mA = 0;
   ina219_powerMultiplier_mW = 0.0f;
@@ -55,11 +56,12 @@ bool Adafruit_INA219::begin(TwoWire *theWire) {
     i2c_dev = new Adafruit_I2CDevice(ina219_i2caddr, theWire);
   }
 
-  if (!i2c_dev->begin()) {
+  _success = i2c_dev->begin();
+  if (!_success) {
     return false;
   }
   init();
-  return true;
+  return _success;
 }
 
 /*!
@@ -75,7 +77,7 @@ void Adafruit_INA219::init() {
  *  @return the raw bus voltage reading
  */
 int16_t Adafruit_INA219::getBusVoltage_raw() {
-  uint16_t value;
+  uint16_t value = 0;
 
   Adafruit_BusIO_Register bus_voltage_reg =
       Adafruit_BusIO_Register(i2c_dev, INA219_REG_BUSVOLTAGE, 2, MSBFIRST);
@@ -90,7 +92,7 @@ int16_t Adafruit_INA219::getBusVoltage_raw() {
  *  @return the raw shunt voltage reading
  */
 int16_t Adafruit_INA219::getShuntVoltage_raw() {
-  uint16_t value;
+  uint16_t value = 0;
   Adafruit_BusIO_Register shunt_voltage_reg =
       Adafruit_BusIO_Register(i2c_dev, INA219_REG_SHUNTVOLTAGE, 2, MSBFIRST);
   _success = shunt_voltage_reg.read(&value);
@@ -102,7 +104,7 @@ int16_t Adafruit_INA219::getShuntVoltage_raw() {
  *  @return the raw current reading
  */
 int16_t Adafruit_INA219::getCurrent_raw() {
-  uint16_t value;
+  uint16_t value = 0;
 
   // Sometimes a sharp load will reset the INA219, which will
   // reset the cal register, meaning CURRENT and POWER will
@@ -110,7 +112,10 @@ int16_t Adafruit_INA219::getCurrent_raw() {
   // value even if it's an unfortunate extra step
   Adafruit_BusIO_Register calibration_reg =
       Adafruit_BusIO_Register(i2c_dev, INA219_REG_CALIBRATION, 2, MSBFIRST);
-  calibration_reg.write(ina219_calValue, 2);
+  _success = calibration_reg.write(ina219_calValue, 2);
+  if (!_success) {
+    return 0;
+  }
 
   // Now we can safely read the CURRENT register!
   Adafruit_BusIO_Register current_reg =
@@ -124,7 +129,7 @@ int16_t Adafruit_INA219::getCurrent_raw() {
  *  @return raw power reading
  */
 int16_t Adafruit_INA219::getPower_raw() {
-  uint16_t value;
+  uint16_t value = 0;
 
   // Sometimes a sharp load will reset the INA219, which will
   // reset the cal register, meaning CURRENT and POWER will
@@ -132,7 +137,10 @@ int16_t Adafruit_INA219::getPower_raw() {
   // value even if it's an unfortunate extra step
   Adafruit_BusIO_Register calibration_reg =
       Adafruit_BusIO_Register(i2c_dev, INA219_REG_CALIBRATION, 2, MSBFIRST);
-  calibration_reg.write(ina219_calValue, 2);
+  _success = calibration_reg.write(ina219_calValue, 2);
+  if (!_success) {
+    return 0;
+  }
 
   // Now we can safely read the POWER register!
   Adafruit_BusIO_Register power_reg =
@@ -260,7 +268,10 @@ void Adafruit_INA219::setCalibration_32V_2A() {
   // Set Calibration register to 'Cal' calculated above
   Adafruit_BusIO_Register calibration_reg =
       Adafruit_BusIO_Register(i2c_dev, INA219_REG_CALIBRATION, 2, MSBFIRST);
-  calibration_reg.write(ina219_calValue, 2);
+  _success = calibration_reg.write(ina219_calValue, 2);
+  if (!_success) {
+    return;
+  }
 
   // Set Config register to take into account the settings above
   uint16_t config = INA219_CONFIG_BVOLTAGERANGE_32V |
@@ -371,7 +382,10 @@ void Adafruit_INA219::setCalibration_32V_1A() {
   // Set Calibration register to 'Cal' calculated above
   Adafruit_BusIO_Register calibration_reg =
       Adafruit_BusIO_Register(i2c_dev, INA219_REG_CALIBRATION, 2, MSBFIRST);
-  calibration_reg.write(ina219_calValue, 2);
+  _success = calibration_reg.write(ina219_calValue, 2);
+  if (!_success) {
+    return;
+  }
 
   // Set Config register to take into account the settings above
   uint16_t config = INA219_CONFIG_BVOLTAGERANGE_32V |
@@ -463,7 +477,10 @@ void Adafruit_INA219::setCalibration_16V_400mA() {
   // Set Calibration register to 'Cal' calculated above
   Adafruit_BusIO_Register calibration_reg =
       Adafruit_BusIO_Register(i2c_dev, INA219_REG_CALIBRATION, 2, MSBFIRST);
-  calibration_reg.write(ina219_calValue, 2);
+  _success = calibration_reg.write(ina219_calValue, 2);
+  if (!_success) {
+    return;
+  }
   // Set Config register to take into account the settings above
   uint16_t config = INA219_CONFIG_BVOLTAGERANGE_16V |
                     INA219_CONFIG_GAIN_1_40MV | INA219_CONFIG_BADCRES_12BIT |
@@ -479,8 +496,7 @@ void Adafruit_INA219::setCalibration_16V_400mA() {
  *  @brief  Provides the the underlying return value from the last operation
  *          called on the device.
  *  @return true: Last operation was successful false: Last operation failed
- *  @note   For function calls that have intermediary device operations,
- *          e.g. calibration before read/write, only the final operation's
- *          result is stored.
+ *  @note   Calls with intermediary operations stop at the first failure,
+ *          e.g. a failed calibration write prevents the following read.
  */
 bool Adafruit_INA219::success() { return _success; }

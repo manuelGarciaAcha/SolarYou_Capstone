@@ -61,6 +61,20 @@ bool lightSensorCaptureNeutral(size_t sampleCount)
     }
     sensorHealthSetState(&health, SENSOR_STATE_CALIBRATING);
 
+#if LIGHT_USE_FIXED_NEUTRAL
+    // Measuring at boot records wherever the light happens to be as "centered".
+    // Under a directional light like the sun that holds the panel off target,
+    // so use the sensors' known mismatch, measured once in diffuse room light.
+    neutralPitch = LIGHT_EXPECTED_NEUTRAL_PITCH;
+    neutralRoll = LIGHT_EXPECTED_NEUTRAL_ROLL;
+    neutralValid = true;
+    ESP_LOGI("LIGHT", "Using fixed neutral: pitch %.3f roll %.3f",
+             neutralPitch, neutralRoll);
+    sensorHealthSetActiveFaults(&health, SENSOR_FAULT_NONE);
+    sensorHealthSetState(&health, SENSOR_STATE_VALID);
+    return true;
+#endif
+
     constexpr uint32_t kCalSpacingUs = 20000 / LIGHT_AVERAGE_SETS;
 
     float pitchSum = 0.0f, rollSum = 0.0f;

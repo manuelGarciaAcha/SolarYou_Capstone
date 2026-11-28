@@ -151,6 +151,18 @@ function formatEnergy(wh) {
   return wh.toFixed(3) + " Wh";
 }
 
+// Power under 1 W reads better in milliwatts ("3.2 mW" instead of "0.003 W").
+function splitPower(watts) {
+  const small = Math.abs(watts) < 1;
+  const value = small ? (watts * 1000).toFixed(1) : watts.toFixed(2);
+  return { value: value.replace("-", "\u2212"), unit: small ? "mW" : "W" };
+}
+
+function formatPower(watts) {
+  const p = splitPower(watts);
+  return p.value + " " + p.unit;
+}
+
 function formatDegrees(value, digits) {
   if (value === null) return "--";
   // a real minus sign: the hyphen looks detached in the big tabular numbers
@@ -304,7 +316,7 @@ const orientationChart = new Chart(document.getElementById("orientationChart").g
       },
       y: {
         suggestedMin: -5,
-        suggestedMax: 0.01,
+        suggestedMax: 5,
         title: titleStyle("Degrees"),
         ticks: { color: tickColor, padding: 6 },
         ...axisStyle,
@@ -334,7 +346,7 @@ const powerChart = new Chart(document.getElementById("powerChart").getContext("2
         callbacks: {
           title: (items) => items.length
             ? secondsAgoLabel(items[0].parsed.x, items[0].chart.scales.x.max) : "",
-          label: (item) => item.parsed.y.toFixed(3) + " W",
+          label: (item) => formatPower(item.parsed.y),
         },
       },
     },
@@ -349,9 +361,9 @@ const powerChart = new Chart(document.getElementById("powerChart").getContext("2
       },
       y: {
         beginAtZero: true,
-        suggestedMax: 1,
-        title: titleStyle("Watts"),
-        ticks: { color: tickColor, padding: 6 },
+        suggestedMax: 0.01,
+        title: titleStyle("Power"),
+        ticks: { color: tickColor, padding: 6, callback: (value) => formatPower(value) },
         ...axisStyle,
       },
     },
@@ -390,7 +402,15 @@ function renderReadouts(now) {
   el("pitchSub").innerText = pitchTarget === null ? "degrees" : "target " + formatDegrees(pitchTarget, 1);
   el("rollSub").innerText = rollTarget === null ? "degrees" : "target " + formatDegrees(rollTarget, 1);
   const power = freshValue("power", now);
-  el("powerValue").innerText = power === null ? "--" : power.toFixed(3);
+  const powerUnit = el("powerUnit"); // the "W" beside the number (index.html)
+  if (power === null) {
+    el("powerValue").innerText = "--";
+    if (powerUnit) powerUnit.innerText = "W";
+  } else {
+    const p = splitPower(power);
+    el("powerValue").innerText = p.value;
+    if (powerUnit) powerUnit.innerText = p.unit;
+  }
 }
 
 // Labels follow whether a target is arriving, so the page never calls
@@ -464,7 +484,7 @@ function renderCharts(now) {
 
   let sum = 0;
   for (const sample of powerSamples) sum += sample[1];
-  el("powerAvgValue").innerText = powerSamples.length ? (sum / powerSamples.length).toFixed(3) : "--";
+  el("powerAvgValue").innerText = powerSamples.length ? formatPower(sum / powerSamples.length) : "--";
   const px = powerChart.options.scales.x;
   px.min = now - POWER_CHART_MS;
   px.max = now;
@@ -636,7 +656,7 @@ scheduleFrame();
 
 // For checking the page from the browser console or a headless browser test.
 window.__dashboard = {
-  handleReading, render, newRun, csvFromRows, computeStats, formatEnergy,
+  handleReading, render, newRun, csvFromRows, computeStats, formatEnergy, formatPower,
   state: () => ({
     latest, chartPoints, tiltSamples, trail, powerSamples,
     powerPoints, energyWh, runNumber, csvRows,

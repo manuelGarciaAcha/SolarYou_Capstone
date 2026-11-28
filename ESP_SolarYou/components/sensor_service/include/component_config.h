@@ -37,6 +37,7 @@
 #define LIGHT_PITCH_SIGN -1.0f
 #define LIGHT_ROLL_SIGN -1.0f
 
+#define LIGHT_USE_FIXED_NEUTRAL 1   // 1 = use LIGHT_EXPECTED_NEUTRAL_* instead of measuring at boot
 #define LIGHT_EXPECTED_NEUTRAL_PITCH  0.14f   // typical value from good calibrations
 #define LIGHT_EXPECTED_NEUTRAL_ROLL  -0.34f
 #define LIGHT_NEUTRAL_TOLERANCE       0.10f   // reject calibrations further off than this

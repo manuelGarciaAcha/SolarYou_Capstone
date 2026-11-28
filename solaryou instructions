@@ -1,0 +1,39 @@
+cd SolarYou_Capstone_main/ble-jennifer
+unzip ble-jennifer.zip
+cd ble-jennifer/dashboard/dashboard
+python -m venv .venv
+source .venv/bin/active.fish
+pip install -r requirements.txt
+cp config.example.json config.json
+
+python app.py
+python app.py --mock-tracking
+python app.py --source serial
+python app.py --source ble
+
+
+get_idf
+cd SolarYou_Capstone_main/ESP_SolarYou
+idf.py menuconfig
+idf.py build
+idf.py -p /dev/ttyACM1 flash monitor
+
+Ctrl + ] to exit monitor
+
+cd SolarYou_Capstone_main/ble-jennifer/dashboard/dashboard
+source .venv/bin/active.fish
+python app.py --source serial --serial-port /dev/ttyACM1
+
+
+
+Fish in bash :
+source env/bin/activate.fish
+pip install -r requirements.txt
+python app.py --source serial --serial-port /dev/ttyACM1
+
+in windows :
+cd ~/Documents/Github/SeniorProject/SolarYou_Capstone/ble-jennifer/dashboard/dashboard
+python3 -m venv env
+source env/bin/activate
+pip install -r requirements.txt
+python app.py --source serial --serial-port /dev/ttyACM1

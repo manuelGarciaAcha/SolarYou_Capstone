@@ -14,12 +14,35 @@ static Adafruit_INA219 ina219(POWER_I2C_ADDRESS);
 static bool initialized = false;
 static sensor_health_t health;
 
+namespace {
+// Power reads share Wire with the IMU in the main loop. Restore its timeout
+// after each read so the shorter INA transaction wait stays local to power.
+class ScopedPowerWireTimeout {
+public:
+    ScopedPowerWireTimeout() : previousTimeoutMs(Wire.getTimeOut())
+    {
+        Wire.setTimeOut(2U);
+    }
+
+    ~ScopedPowerWireTimeout()
+    {
+        Wire.setTimeOut(previousTimeoutMs);
+    }
+
+private:
+    const uint16_t previousTimeoutMs;
+};
+}
+
 bool powerSensorBegin()
 {
     sensorHealthInitialize(&health, SENSOR_STATE_INITIALIZING);
     initialized = sensorBusBegin() && ina219.begin(&Wire);
     if (initialized) {
         ina219.setCalibration_32V_2A();
+        initialized = ina219.success();
+    }
+    if (initialized) {
         sensorHealthSetState(&health, SENSOR_STATE_VALID);
     } else {
         sensorHealthRaiseFaults(&health, SENSOR_FAULT_COMMUNICATION_ERROR);
@@ -36,15 +59,20 @@ bool powerSensorRead(PowerReading &reading)
         sensorHealthSetState(&health, SENSOR_STATE_FAULT);
         return false;
     }
+    const ScopedPowerWireTimeout timeout;
     reading.busVoltageV = ina219.getBusVoltage_V();
-    const bool busOk = ina219.success();
-    reading.shuntVoltageMv = ina219.getShuntVoltage_mV();
-    const bool shuntOk = ina219.success();
-    reading.currentA = ina219.getCurrent_mA() / 1000.0f;
-    const bool currentOk = ina219.success();
+    bool communicationOk = ina219.success();
+    if (communicationOk) {
+        reading.shuntVoltageMv = ina219.getShuntVoltage_mV();
+        communicationOk = ina219.success();
+    }
+    if (communicationOk) {
+        reading.currentA = ina219.getCurrent_mA() / 1000.0f;
+        communicationOk = ina219.success();
+    }
 
     sensor_fault_flags_t faults = SENSOR_FAULT_NONE;
-    if (!(busOk && shuntOk && currentOk)) faults |= SENSOR_FAULT_COMMUNICATION_ERROR;
+    if (!communicationOk) faults |= SENSOR_FAULT_COMMUNICATION_ERROR;
     if (!std::isfinite(reading.busVoltageV) ||
         !std::isfinite(reading.shuntVoltageMv) ||
         !std::isfinite(reading.currentA)) faults |= SENSOR_FAULT_NONFINITE_DATA;

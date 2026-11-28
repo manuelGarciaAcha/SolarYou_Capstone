@@ -14,7 +14,7 @@
 #include "power_n_telemetry.h"
 #include "sdkconfig.h"
 #include "esp_log.h"
-#include "sensor_api.h"
+#include "ble_app.h"
 
 static const char *TAG  = "Main";
 
@@ -100,6 +100,9 @@ void app_main(void)
 
     // Set system state
     sys_state_reset(&curr_state);
+
+    // BLE: start advertising early so the dashboard can connect during startup.
+    ble_app_start();
 
     // Initialize every configured sensor and report each result separately.
     const bool all_selected_sensors_ready = sensor_adapter_init();
@@ -276,12 +279,18 @@ void app_main(void)
             }
 #endif
 
+            // BLE: pass the latest pitch/roll to the Bluetooth bridge.
+            ble_app_update_imu(curr_state.pitch_imu, curr_state.roll_imu, err == ESP_OK);
+
             curr_time = esp_timer_get_time();
         }
 
         if(curr_time - last_light_time >= LIGHT_TASK_DT_US){
             float dt = (float)(curr_time - last_light_time) / 1000000.0f;
             last_light_time = curr_time;
+
+            // BLE: whether the light targets below are usable this cycle.
+            bool targets_ok = false;
 
 #if defined(CONFIG_SOLARYOU_RUNTIME_FULL_CONTROL) && CONFIG_SOLARYOU_RUNTIME_FULL_CONTROL
             err = light_update(&curr_state, &stab_config, dt);
@@ -291,6 +300,9 @@ void app_main(void)
                 curr_state.mode = SYSTEM_ERROR;
                 ESP_LOGE(TAG, "Light task failed: %s\n", esp_err_to_name(err));
             }
+            // A skipped light reading (INVALID_STATE) leaves the previous targets
+            // in place, so they are still valid to send.
+            targets_ok = (err == ESP_OK || err == ESP_ERR_INVALID_STATE);
 #else
             if (light_ready) {
                 err = light_update(&curr_state, &stab_config, dt);
@@ -298,8 +310,12 @@ void app_main(void)
                     light_ready = false;
                     ESP_LOGW(TAG, "Four-light array read failed; continuing IMU UART testing");
                 }
+                targets_ok = (err == ESP_OK);
             }
 #endif
+
+            // BLE: pass the current light targets to the Bluetooth bridge.
+            ble_app_update_targets(curr_state.pitch_light, curr_state.roll_light, targets_ok);
 
             ESP_LOGI(TAG, "roll: target=%.2f imu=%.2f cmd=%.2f servo=%.1f",
          (double)curr_state.roll_light, (double)curr_state.roll_imu,
@@ -323,8 +339,10 @@ void app_main(void)
             }
             uart_telemetry_send(&curr_state);
         }
-    
+
+        // BLE: send a snapshot when one is due (it also reads power on its own schedule).
+        ble_app_poll();
+
         vTaskDelay(1);
     }
 }
-
