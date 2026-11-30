@@ -147,6 +147,25 @@ function computeStats(samples) {
     };
 }
 
+// Power under 1 W reads better in milliwatts ("3.2 mW" instead of "0.003 W").
+// From Rudy's branch, where the indoor and outdoor readings were a few mW.
+function splitPower(watts) {
+    const small = Math.abs(watts) < 1;
+    const value = small ? (watts * 1000).toFixed(1) : watts.toFixed(2);
+    return { value: value.replace("-", "\u2212"), unit: small ? "mW" : "W" };
+}
+
+function formatPower(watts) {
+    const p = splitPower(watts);
+    return p.value + " " + p.unit;
+}
+
+// Same idea for current: "12.5 mA" instead of "0.013 A".
+function formatCurrent(amps) {
+    if (Math.abs(amps) < 1) return (amps * 1000).toFixed(1) + " mA";
+    return amps.toFixed(3) + " A";
+}
+
 function formatEnergy(wh) {
     const mwh = wh * 1000;
     if (Math.abs(mwh) < 1000) return mwh.toFixed(Math.abs(mwh) < 10 ? 2 : 1) + " mWh";
@@ -333,7 +352,7 @@ const powerChart = new Chart(document.getElementById("powerChart").getContext("2
                 callbacks: {
                     title: (items) => items.length
                         ? secondsAgoLabel(items[0].parsed.x, items[0].chart.scales.x.max) : "",
-                    label: (item) => item.parsed.y.toFixed(2) + " W",
+                    label: (item) => formatPower(item.parsed.y),
                 },
             },
         },
@@ -348,9 +367,9 @@ const powerChart = new Chart(document.getElementById("powerChart").getContext("2
             },
             y: {
                 beginAtZero: true,
-                suggestedMax: 1,
-                title: titleStyle("Watts"),
-                ticks: { color: tickColor, padding: 6 },
+                suggestedMax: 0.01,
+                title: titleStyle("Power"),
+                ticks: { color: tickColor, padding: 6, callback: (value) => formatPower(value) },
                 ...axisStyle,
             },
         },
@@ -389,12 +408,19 @@ function renderReadouts(now) {
     el("pitchSub").innerText = targetText(freshValue("pitch", now), pitchTarget);
     el("rollSub").innerText = targetText(freshValue("roll", now), rollTarget);
     const power = freshValue("power", now);
-    el("powerValue").innerText = power === null ? "--" : power.toFixed(2);
+    if (power === null) {
+        el("powerValue").innerText = "--";
+        el("powerUnit").innerText = "W";
+    } else {
+        const p = splitPower(power);
+        el("powerValue").innerText = p.value;
+        el("powerUnit").innerText = p.unit;
+    }
     // voltage and current under the power number, only when the firmware sends them
     const volts = freshValue("voltage", now);
     const amps = freshValue("current", now);
     el("powerDetail").innerText = volts === null || amps === null
-        ? "" : volts.toFixed(2) + " V, " + amps.toFixed(3) + " A";
+        ? "" : volts.toFixed(2) + " V, " + formatCurrent(amps);
 }
 
 // "target 9.2°, off by 0.4°" while tracking, plain "degrees" otherwise
@@ -476,7 +502,7 @@ function renderCharts(now) {
 
     let sum = 0;
     for (const sample of powerSamples) sum += sample[1];
-    el("powerAvgValue").innerText = powerSamples.length ? (sum / powerSamples.length).toFixed(2) : "--";
+    el("powerAvgValue").innerText = powerSamples.length ? formatPower(sum / powerSamples.length) : "--";
     const px = powerChart.options.scales.x;
     px.min = now - POWER_CHART_MS;
     px.max = now;
@@ -664,7 +690,7 @@ scheduleFrame();
 
 // For checking the page from the browser console or a headless browser test.
 window.__dashboard = {
-    handleReading, render, newRun, csvFromRows, computeStats, formatEnergy,
+    handleReading, render, newRun, csvFromRows, computeStats, formatEnergy, formatPower,
     state: () => ({
         latest, chartPoints, tiltSamples, trail, powerSamples,
         powerPoints, energyWh, runNumber, csvRows,
